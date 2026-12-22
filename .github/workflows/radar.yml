@@ -3,9 +3,8 @@ name: Daily Radar
 on:
   schedule:
     # cron 用 UTC；北京时间 = UTC+8
-    - cron: "30 23 * * *"   # 北京 07:30
-    - cron: "30 4 * * *"    # 北京 12:30
-    - cron: "30 12 * * *"   # 北京 20:30
+    # 每 2 小时一次 → 北京时间 08:00 10:00 12:00 14:00 16:00 18:00 20:00 22:00 00:00 02:00 04:00 06:00
+    - cron: "0 */2 * * *"
   workflow_dispatch:        # 也可以手动点 Run workflow
 
 permissions:
@@ -24,6 +23,7 @@ jobs:
     env:
       TZ: Asia/Shanghai
       RADAR_URL: "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+      DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -44,7 +44,15 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           mkdir -p public/archive
-          python news_radar.py --out public/index.html --notify
+          # 网页每次运行都更新；WhatsApp 只在白天 4 个整点推，避免一天 12 条轰炸
+          # 手动 Run workflow 时一律推送，方便测试
+          HOUR=$(date +%H)
+          PUSH=""
+          case "$HOUR" in
+            08|12|16|20) PUSH="--notify" ;;
+          esac
+          if [ "$DISPATCH" = "true" ]; then PUSH="--notify"; fi
+          python news_radar.py --out public/index.html $PUSH
           cp public/index.html "public/archive/$(date +%F).html"
 
       - name: Upload Pages artifact
@@ -58,6 +66,8 @@ jobs:
 
       - name: Heartbeat (keep schedule enabled)
         run: |
+          # 每天只在 08 点那次提交一次，避免 12 次无意义 commit
+          if [ "$(date +%H)" != "08" ]; then exit 0; fi
           date -u +"%Y-%m-%dT%H:%M:%SZ" > .last-run.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
