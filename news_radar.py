@@ -929,14 +929,26 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--hours", type=float, default=36)
     ap.add_argument("--top", type=int, default=40)
-    ap.add_argument("--per-group", type=int, default=5, help="每组各取几条优选（默认 5，共 A/B/C/D/E 五组）")
+    ap.add_argument("--per-group", type=int, default=5, help="每组各取几条优选（默认 5，共 E/A/B/C/D/F 六组）")
     ap.add_argument("--out", default="")
     ap.add_argument("--no-raw", action="store_true")
     ap.add_argument("--no-fast", action="store_true", help="跳过实时快讯层（只跑译题雷达 + 原始源）")
     ap.add_argument("--no-body", action="store_true", help="跳过原文正文抓取（最快，但 Prompt 里没有自动带上的数据）")
     ap.add_argument("--open", action="store_true", help="生成后用默认浏览器打开清单")
     ap.add_argument("--notify", action="store_true", help="生成后推送精选到 WhatsApp(CallMeBot) / Telegram")
+    ap.add_argument("--push-file", default="", help="只把推送文案写入文件、不发送（供部署成功后再发送）")
+    ap.add_argument("--send-push", default="", help="读取 --push-file 生成的文案并发送")
     args = ap.parse_args()
+
+    # --send-push：独立发送模式，用于 GitHub Actions 里「部署成功之后」才推
+    if args.send_push:
+        with open(args.send_push, encoding="utf-8") as f:
+            _text = f.read()
+        print("---- push text (from %s) ----" % args.send_push)
+        print(_text)
+        if not os.environ.get("NOTIFY_DRY"):
+            notify_all(_text)
+        return
 
     now = datetime.now(timezone.utc)
     all_items, failed = [], 0
@@ -1085,12 +1097,16 @@ def main():
         for it in arr:
             print("  [%s] %2d  [%s] %s" % (tag, it["score"], TYPE_LABEL.get(it.get("type"), "其他"), it["title"][:70]))
 
-    if args.notify:
+    if args.notify or args.push_file:
         push_text = build_push_text(e, a, c, d, args)
         print("---- push text ----")
         print(push_text)
         print("-------------------")
-        if not os.environ.get("NOTIFY_DRY"):
+        if args.push_file:
+            with open(args.push_file, "w", encoding="utf-8", newline="\n") as f:
+                f.write(push_text)
+            print("push text saved -> %s" % args.push_file)
+        if args.notify and not os.environ.get("NOTIFY_DRY"):
             notify_all(push_text)
 
     if args.open:
