@@ -36,7 +36,7 @@ jobs:
         with:
           enablement: true
 
-      - name: Run radar (build HTML + push)
+      - name: Run radar (build HTML + save push text)
         env:
           CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
@@ -44,14 +44,14 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           mkdir -p public/archive
-          # 网页每次运行都更新；WhatsApp 只在白天 4 个整点推，避免一天 12 条轰炸
-          # 手动 Run workflow 时一律推送，方便测试
+          # 网页每次运行都更新；推送文案先存文件，等部署成功后再发，避免「手机收到、网页没变」
+          # WhatsApp 只在白天 4 个整点推，手动 Run workflow 时一律推（方便测试）
           HOUR=$(date +%H)
           PUSH=""
           case "$HOUR" in
-            08|12|16|20) PUSH="--notify" ;;
+            08|12|16|20) PUSH="--push-file push.txt" ;;
           esac
-          if [ "$DISPATCH" = "true" ]; then PUSH="--notify"; fi
+          if [ "$DISPATCH" = "true" ]; then PUSH="--push-file push.txt"; fi
           python news_radar.py --out public/index.html $PUSH
           cp public/index.html "public/archive/$(date +%F).html"
 
@@ -63,8 +63,24 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        continue-on-error: true   # 失败不立刻终止，交给下一步重试
+
+      - name: Retry deploy (GitHub artifact 服务偶发抖动)
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+
+      - name: Notify (only after deploy succeeded)
+        if: success()
+        env:
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -f push.txt ]; then python news_radar.py --send-push push.txt; fi
 
       - name: Heartbeat (keep schedule enabled)
+        if: success()
         run: |
           # 每天只在 08 点那次提交一次，避免 12 次无意义 commit
           if [ "$(date +%H)" != "08" ]; then exit 0; fi
