@@ -707,9 +707,15 @@ CHINA_GUARD = """
 - 不写买卖点位、目标价、评级建议的复述式推荐"""
 
 
-# ===== 英文标题 → 中文标题（Google 翻译免费端点；失败静默回退英文，绝不阻塞） =====
+# ===== 英文标题 → 中文标题（多来源接力：Google 三入口 → MyMemory） =====
+# 三个来源互为备份：GitHub 云端机房 IP 容易被某一家的免费端点拒掉（表现为静默返回英文），
+# 所以逐个尝试，任一成功即用；全部失败才回退英文原题。
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 LATIN_RE = re.compile(r"[A-Za-z]")
+TRANS_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+TRANS_STAT = {"google": 0, "google_host": 0, "google2": 0, "mymemory": 0, "fail": 0}
+TRANS_ERR = {}
 
 
 def is_english_title(t):
@@ -727,24 +733,74 @@ def clean_zh(s):
     return s
 
 
-def translate_zh(text):
-    """英文标题译成中文；失败返回空串（调用方回退英文原题）。"""
-    q = (text or "").strip()
+def _tr_google(q):
+    url = ("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q="
+           + urllib.parse.quote(q))
+    req = urllib.request.Request(url, headers={"User-Agent": TRANS_UA})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        d = json.loads(r.read().decode("utf-8", "ignore"))
+    return "".join(seg[0] for seg in (d[0] or []) if seg and seg[0])
+
+
+def _tr_google_host(q):
+    """同一个接口换 translate.google.com 主机（与 googleapis 走不同入口，机房 IP 被其中一边拒时另一边常可用）。"""
+    url = ("https://translate.google.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q="
+           + urllib.parse.quote(q))
+    req = urllib.request.Request(url, headers={"User-Agent": TRANS_UA})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        d = json.loads(r.read().decode("utf-8", "ignore"))
+    return "".join(seg[0] for seg in (d[0] or []) if seg and seg[0])
+
+
+def _tr_clients5(q):
+    url = ("https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=zh-CN&q="
+           + urllib.parse.quote(q))
+    req = urllib.request.Request(url, headers={"User-Agent": TRANS_UA})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        d = json.loads(r.read().decode("utf-8", "ignore"))
+    if d and isinstance(d[0], list):
+        # 格式形如 [["译文", "en", ...]]，只取第一段译文（后面的元素是源语言代码）
+        for x in d[0]:
+            if isinstance(x, str) and x.strip():
+                return x
+        return ""
+    if d and isinstance(d[0], str):
+        return d[0]
+    return ""
+
+
+def _tr_mymemory(q):
+    url = ("https://api.mymemory.translated.net/get?q=" + urllib.parse.quote(q) + "&langpair=en|zh-CN")
+    req = urllib.request.Request(url, headers={"User-Agent": TRANS_UA})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        d = json.loads(r.read().decode("utf-8", "ignore"))
+    if str(d.get("responseStatus")) != "200":
+        return ""
+    t = html.unescape(((d.get("responseData") or {}).get("translatedText") or "")).strip()
+    if "MYMEMORY WARNING" in t.upper() or "QUERY LENGTH LIMIT" in t.upper():
+        return ""
+    return t
+
+
+TRANS_GOOGLE = (("google", _tr_google), ("google_host", _tr_google_host), ("google2", _tr_clients5))
+TRANS_ALL = TRANS_GOOGLE + (("mymemory", _tr_mymemory),)
+
+
+def translate_zh(text, providers=None):
+    """英文标题译成中文：多个来源逐个试，任一成功即返回；全失败返回空串（回退英文原题）。"""
+    q = re.sub(r"\s+", " ", (text or "")).strip()[:420]
     if not q:
         return ""
-    url = ("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q="
-           + urllib.parse.quote(q[:420]))
-    for attempt in range(2):
+    for name, fn in (providers or TRANS_ALL):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 news-radar"})
-            with urllib.request.urlopen(req, timeout=12) as r:
-                d = json.loads(r.read().decode("utf-8", "ignore"))
-            zh = "".join(seg[0] for seg in (d[0] or []) if seg and seg[0]).strip()
-            zh = clean_zh(zh)
-            if zh and CJK_RE.search(zh):
+            zh = clean_zh((fn(q) or "").strip())
+            if zh and CJK_RE.search(zh) and len(zh) >= 2:
+                TRANS_STAT[name] = TRANS_STAT.get(name, 0) + 1
                 return zh
-        except Exception:
-            time.sleep(0.5 + attempt * 0.6)
+        except Exception as e:
+            TRANS_ERR[name] = ("%s: %s" % (type(e).__name__, e))[:80]
+            continue
+    TRANS_STAT["fail"] += 1
     return ""
 
 
@@ -760,12 +816,27 @@ def translate_items(items):
     if not todo:
         return 0
 
+    # 第一轮：只走 Google 系三个入口（并发 3；条数少，并发过高更容易被限流）
     def one(it):
-        it["title_zh"] = translate_zh(it["title"])
+        it["title_zh"] = translate_zh(it["title"], TRANS_GOOGLE)
         return 1 if it["title_zh"] else 0
 
-    with ThreadPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=3) as ex:
         ok = sum(ex.map(one, todo))
+    # 第二轮：Google 全挂的，顺序逐个补（间隔 1 秒），此时才动用 MyMemory，避免并发触发它的 429
+    left = [it for it in todo if not it.get("title_zh")]
+    if left:
+        time.sleep(1.0)
+        for it in left:
+            it["title_zh"] = translate_zh(it["title"], TRANS_ALL)
+            if it["title_zh"]:
+                ok += 1
+            time.sleep(0.8)
+    print("[translate] 待翻 %d 条 / 成功 %d 条（google=%d google_host=%d google2=%d mymemory=%d）/ 失败 %d 条" %
+          (len(todo), ok, TRANS_STAT["google"], TRANS_STAT["google_host"],
+           TRANS_STAT["google2"], TRANS_STAT["mymemory"], len(todo) - ok))
+    if ok < len(todo) and TRANS_ERR:
+        print("[translate] 各来源最近一次报错: " + " | ".join("%s=%s" % (k, v) for k, v in TRANS_ERR.items()))
     return ok
 
 
