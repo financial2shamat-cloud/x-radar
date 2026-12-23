@@ -12,6 +12,7 @@ X 金融账号 · 每日选题雷达（零第三方依赖）
     python news_radar.py --no-body       # 跳过原文正文抓取（最快，Prompt 不带自动数据）
     python news_radar.py --no-fast       # 跳过实时快讯层
     python news_radar.py --no-raw        # 跳过原始源
+    python news_radar.py --no-translate  # 不翻译英文标题（默认把英文标题译成中文，英文原题保留在下行）
 
 做什么:
     1. 拉取三层源：译题雷达（buzzing.cc 分站，含中国话题）
@@ -706,6 +707,68 @@ CHINA_GUARD = """
 - 不写买卖点位、目标价、评级建议的复述式推荐"""
 
 
+# ===== 英文标题 → 中文标题（Google 翻译免费端点；失败静默回退英文，绝不阻塞） =====
+CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+LATIN_RE = re.compile(r"[A-Za-z]")
+
+
+def is_english_title(t):
+    """无中文字符、且拉丁字母足够多 → 视为英文标题。"""
+    if not t:
+        return False
+    return len(CJK_RE.findall(t)) == 0 and len(LATIN_RE.findall(t)) >= 6
+
+
+def clean_zh(s):
+    """清掉机翻带出来的来源尾巴：'提供者 Investing.com - 英为财情 ...' 之类。"""
+    s = re.sub(r"\s*提供者\s+[A-Za-z0-9.\-]+.*$", "", s).strip()
+    s = re.sub(r"\s*[-–—|]\s*(Investing\.com|英为财情|Yahoo Finance|雅虎财经|CNBC|Reuters|路透|Bloomberg|彭博|WSJ|华尔街日报|Financial Times|金融时报|Seeking Alpha|MarketWatch)\s*$",
+               "", s, flags=re.I).strip()
+    return s
+
+
+def translate_zh(text):
+    """英文标题译成中文；失败返回空串（调用方回退英文原题）。"""
+    q = (text or "").strip()
+    if not q:
+        return ""
+    url = ("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q="
+           + urllib.parse.quote(q[:420]))
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 news-radar"})
+            with urllib.request.urlopen(req, timeout=12) as r:
+                d = json.loads(r.read().decode("utf-8", "ignore"))
+            zh = "".join(seg[0] for seg in (d[0] or []) if seg and seg[0]).strip()
+            zh = clean_zh(zh)
+            if zh and CJK_RE.search(zh):
+                return zh
+        except Exception:
+            time.sleep(0.5 + attempt * 0.6)
+    return ""
+
+
+def translate_items(items):
+    """给入选卡片补 title_zh（只翻英文标题）。返回成功条数。"""
+    todo, seen = [], set()
+    for it in items:
+        if id(it) in seen:
+            continue
+        seen.add(id(it))
+        if is_english_title(it.get("title", "")) and not it.get("title_zh"):
+            todo.append(it)
+    if not todo:
+        return 0
+
+    def one(it):
+        it["title_zh"] = translate_zh(it["title"])
+        return 1 if it["title_zh"] else 0
+
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        ok = sum(ex.map(one, todo))
+    return ok
+
+
 def prompt_for(it):
     body = PROMPT_BODY.get(it.get("type"), PROMPT_BODY["other"])
     foot = PROMPT_FOOT + (CHINA_GUARD if it.get("type") == "china" else "")
@@ -713,10 +776,16 @@ def prompt_for(it):
 
 
 def build_data_block(it):
-    """组装 Prompt 的数据区：feed 自带英文原题 + 抓到的原文摘要/正文数字句。"""
+    """组装 Prompt 的数据区：中文译题 + 英文原题 + 抓到的原文摘要/正文数字句。"""
     lines = []
+    tl = (it.get("title") or "").strip()
+    zh = (it.get("title_zh") or "").strip()
+    if zh:
+        lines.append("- 中文标题（机器翻译，仅供参考；数字与机构名以英文原题/原文为准）：" + zh)
+        if tl:
+            lines.append("- 英文原题（源自带）：" + tl[:220])
     sm = (it.get("summary") or "").strip()
-    if sm and sm.lower() != it["title"].lower():
+    if sm and sm.lower() != tl.lower() and not zh:
         lines.append("- 英文原题（源自带）：" + sm[:220])
     body = it.get("body_excerpt") or ""
     if body:
@@ -738,11 +807,14 @@ def build_html(e, a, b, c, d, f, rest, stats, args):
         fastchip = '<span class="chip fast">⚡ 实时</span>' if it.get("fast") else ""
         tierchip = '<span class="chip tier">权威源</span>' if it.get("tier") == 1 else ""
         link = html.escape(it["link"], quote=True)
-        title = html.escape(it["title"])
+        zh_title = (it.get("title_zh") or "").strip()
+        shown_title = clean_zh(zh_title or it["title"]) or (zh_title or it["title"])
+        title = html.escape(shown_title)
+        en_line = ('\n  <div class="title-en">%s</div>' % html.escape(it["title"])) if zh_title else ""
         src = html.escape(it["source"] or it["feed"])
         feed = html.escape(it["feed"])
         payload = prompt_for(it).format(
-            title=it["title"], source=it["source"] or it["feed"],
+            title=shown_title, source=it["source"] or it["feed"],
             time=age, link=it["link"] or "（无原文链接，需自行核对）",
             body=build_data_block(it),
         )
@@ -750,7 +822,7 @@ def build_html(e, a, b, c, d, f, rest, stats, args):
         return f"""<div class="card">
   <div class="chead"><span class="rank">{label}</span><span class="score">{it['score']}</span>
     <span class="act {cls}">{act}</span></div>
-  <div class="title"><a href="{link}" target="_blank" rel="noopener">{title}</a></div>
+  <div class="title"><a href="{link}" target="_blank" rel="noopener">{title}</a></div>{en_line}
   <div class="meta">{src} · {feed} · {age}</div>
   <div class="chips">{fastchip}{tierchip}{cnchip}{tchip}{hits}{circle}{noise}{heat}</div>
   <div class="btns"><button onclick="cp(this)" data-p="{html.escape(json.dumps(payload, ensure_ascii=False), quote=True)}">复制 Prompt</button>
@@ -790,6 +862,7 @@ h1{{font-size:20px;font-weight:600;margin:0 0 6px}}h2{{font-size:14px;font-weigh
 .act{{font-size:12px;padding:2px 9px;border-radius:20px}}.act-go{{background:#e1f5ee;color:#0f6e56}}.act-fund{{background:#eeedfe;color:#534ab7}}.act-hot{{background:#e6f1fb;color:#185fa5}}.act-china{{background:#fbe9e7;color:#a32d2d}}.act-fast{{background:#fff0d6;color:#a15c00;font-weight:600}}.act-mid{{background:#faeeda;color:#854f0b}}.act-low{{background:#f1efe8;color:#5f5e5a}}
 .empty{{color:#8a9096;font-size:13px;margin:0 0 10px}}
 .title a{{color:#1c1f23;text-decoration:none;font-size:15px;font-weight:500}}.title a:hover{{text-decoration:underline}}
+.title-en{{color:#8a9096;font-size:12px;margin:3px 0 0;line-height:1.45;word-break:break-word}}
 .meta{{color:#8a9096;font-size:12px;margin:5px 0 8px}}
 .chips{{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}}
 .chip{{font-size:11px;color:#4b5563;background:#f1f3f5;border-radius:5px;padding:2px 7px}}
@@ -809,12 +882,14 @@ footer{{margin-top:26px;color:#8a9096;font-size:12px;border-top:1px solid #e5e7e
 <div class="stat"><b>{stats['tier1']}</b><span>权威源条目</span></div>
 <div class="stat"><b>{stats['fast']}</b><span>实时源条目</span></div>
 <div class="stat"><b>{stats['bodies']}</b><span>带原文数据</span></div>
+<div class="stat"><b>{stats['zh']}</b><span>译成中文</span></div>
 <div class="stat"><b>{stats['feeds']}</b><span>数据源</span></div>
 <div class="stat"><b>{stats['failed']}</b><span>失败源</span></div>
 </div>
 <div class="note"><strong>用法：</strong>六组各 {pg} 条，<strong>组名、类型标签、模板一一对应</strong>（不再出现「已上市公司股价异动被放进融资组」这种错位）。<strong>E 组（置顶）= 实时热点 / 重磅</strong>：来自官方快讯与分钟级市场源，按「新鲜度 + 多家同时报道」排序，是今天最值得抢发的一条；其余五组按事件类型分：A 财报 / 业绩与指引（模板①）· B 融资 / IPO / 上市与资本动作（模板②，<strong>只收融资事件，不收已上市公司的股价异动</strong>）· C 公司异动 / 评级 / 并购 / 监管（模板③）· D 中国话题（模板⑥）· F 宏观数据 / 央行政策（模板④）。每天仍只挑 1–2 条，<strong>点「复制 Prompt」会按该条的类型自动套用对应模板</strong>。<br>
 <strong>来源已分级：</strong>绿色「权威源」= 通讯社与顶级财经媒体（路透 / 彭博 / FT / WSJ / CNBC / MarketWatch 等），评分加权并优先进入 E 组；观点农场、荐股站、内容农场直接剔除，不进候选池。<strong>发 X 的四条硬要求：及时、真实、可核实、分析正确</strong>——Prompt 已强制第 1 段写清来源与时间、数字只用材料里的、第 3 段给立场 + 可核实理由，末尾自动提醒核对数值与口径。<br>
-<strong>纪律：</strong>AI 生成的是草稿，不是成品。第 3 段「我怎么看」必须是你自己的判断；只把新闻摘要发出去，属于汇编/转述，在 Original Content Rewards 下不计酬、也不利于原创审核。<strong>D 组只写市场与资产层面的含义，不评论政治立场、不做地缘政治判断</strong>——模板⑥已内置该约束。</div>
+<strong>纪律：</strong>AI 生成的是草稿，不是成品。第 3 段「我怎么看」必须是你自己的判断；只把新闻摘要发出去，属于汇编/转述，在 Original Content Rewards 下不计酬、也不利于原创审核。<strong>D 组只写市场与资产层面的含义，不评论政治立场、不做地缘政治判断</strong>——模板⑥已内置该约束。<br>
+<strong>标题：</strong>英文标题已自动译成中文（卡片下方灰色小字为英文原题，方便核对）；机器翻译仅供参考，数字、人名、机构名一律以英文原题与原文为准。</div>
 <h2>E 组 · 实时热点 / 重磅（优选 {pg} 条 · 今日最值得抢发 · 按类型自动套模板）</h2>
 {rows_e or empty_e}
 <h2>A 组 · 财报 / 业绩与指引（优选 {pg} 条 · 模板①）</h2>
@@ -854,7 +929,9 @@ def build_push_text(e, a, c, d, args):
                           ("公司异动/监管", c, 1), ("中国话题", d, 1)):
         arr = arr or []
         for it in arr[:n]:
-            picks.append("· %s" % it["title"][:80].rstrip(" -"))
+            _t = it.get("title_zh") or it["title"]
+            _t = clean_zh(_t) or _t
+            picks.append("· %s" % _t[:80].rstrip(" -"))
     if picks:
         lines.append("")
         lines.extend(picks)
@@ -936,6 +1013,7 @@ def main():
     ap.add_argument("--no-body", action="store_true", help="跳过原文正文抓取（最快，但 Prompt 里没有自动带上的数据）")
     ap.add_argument("--open", action="store_true", help="生成后用默认浏览器打开清单")
     ap.add_argument("--notify", action="store_true", help="生成后推送精选到 WhatsApp(CallMeBot) / Telegram")
+    ap.add_argument("--no-translate", action="store_true", help="不翻译英文标题（默认把英文标题译成中文，英文原题保留下行）")
     ap.add_argument("--push-file", default="", help="只把推送文案写入文件、不发送（供部署成功后再发送）")
     ap.add_argument("--send-push", default="", help="读取 --push-file 生成的文案并发送")
     args = ap.parse_args()
@@ -1076,18 +1154,23 @@ def main():
             if ex:
                 body_ok += 1
 
+    # 英文标题翻成中文（只翻入选卡片 + 备选，几十条；失败自动回退英文，绝不阻塞）
+    zh_ok = 0
+    if not args.no_translate:
+        zh_ok = translate_items(groups + rest)
+
     stats = {"fetched": len(all_items), "unique": len(uniq),
              "recent": len(recent), "failed": failed,
              "china": sum(1 for it in recent if it.get("china")),
              "tier1": sum(1 for it in recent if it.get("tier") == 1),
              "fast": sum(1 for it in recent if it.get("fast")),
-             "feeds": len(targets), "bodies": body_ok}
+             "feeds": len(targets), "bodies": body_ok, "zh": zh_ok}
     out = args.out or ("每日选题候选清单_%s.html" % datetime.now().strftime("%Y-%m-%d"))
     with open(out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(build_html(e, a, b, c, d, f, rest, stats, args))
-    print("%d fetched / %d unique / %d in window / %d tier1 / %d fast / %d china / %d body / %d feeds / %d failed -> %s" %
+    print("%d fetched / %d unique / %d in window / %d tier1 / %d fast / %d china / %d body / %d feeds / %d failed / %d zh -> %s" %
           (stats["fetched"], stats["unique"], stats["recent"], stats["tier1"],
-           stats["fast"], stats["china"], stats["bodies"], stats["feeds"], failed, out))
+           stats["fast"], stats["china"], stats["bodies"], stats["feeds"], failed, zh_ok, out))
     for label, arr, tag in (("E 组 实时热点/重磅", e, "E"), ("A 组 财报/业绩", a, "A"),
                             ("B 组 融资/IPO/资本动作", b, "B"),
                             ("C 组 公司异动/评级/并购/监管", c, "C"),
