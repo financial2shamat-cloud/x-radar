@@ -1079,15 +1079,21 @@ footer{{margin-top:26px;color:#8a9096;font-size:12px;border-top:1px solid #e5e7e
 </div>
 <script>
 function cp(b){{
-  let t=b.getAttribute('data-p');
+  let t=b.getAttribute('data-p')||'';
+  try{{t=JSON.parse(t);}}catch(e){{}}
   const card=b.closest('.card');
   const ta=card?card.querySelector('textarea.bg'):null;
   const bg=ta?ta.value.trim():'';
   const tag='【补充背景（用户自己补的、已核对；和原文数据同等效力，可引用其中公开事实，但不许延伸、不许再加这段以外的背景）】';
-  if(bg){{t=t.replace(/<<USER_BG_START>>[\\s\\S]*?<<USER_BG_END>>/,()=>tag+'\\n'+bg);}}
-  else{{t=t.replace(/\\n?<<USER_BG_START>>[\\s\\S]*?<<USER_BG_END>>\\n?/,'\\n');}}
-  navigator.clipboard.writeText(t).then(()=>{{const o=b.textContent;b.textContent='已复制 ✓';setTimeout(()=>b.textContent=o,1600)}})
-  .catch(()=>{{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();const o=b.textContent;b.textContent='已复制 ✓';setTimeout(()=>b.textContent=o,1600)}});
+  const re=/\\n?<<USER_BG_START>>[\\s\\S]*?<<USER_BG_END>>\\n?/;
+  if(bg){{
+    if(re.test(t)){{t=t.replace(re,()=>'\\n'+tag+'\\n'+bg+'\\n');}}
+    else{{t=t.replace(/【材料】\\n?/,m=>m+'\\n'+tag+'\\n'+bg+'\\n');}}
+  }}else{{t=t.replace(re,'\\n');}}
+  const done=bg?'已复制 ✓ 含补充背景':'已复制 ✓';
+  const flash=()=>{{const o=b.textContent;b.textContent=done;setTimeout(()=>b.textContent=o,1800)}};
+  const fallback=()=>{{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();flash();}};
+  if(navigator.clipboard&&navigator.clipboard.writeText){{navigator.clipboard.writeText(t).then(flash,fallback);}}else{{fallback();}}
 }}
 document.querySelectorAll('textarea.bg').forEach(t=>{{
   const card=t.closest('.card');
