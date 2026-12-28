@@ -701,7 +701,7 @@ PROMPT_TONE = """
 - 政策 / 宏观 / 贸易：直白讲后果落在哪一环，少绕弯。
 - 融资 / IPO：算账里带吐槽——贵不贵、挤不挤、钱烧在哪。
 - 结构按事调整：四段骨架是默认不是铁律。出了事的新闻可以走「钩子 + 硬事实 + 数字 + 谁被牵出来 + 一句追问」，第 2 段不必硬套「对【谁】来说」句式；允许某段只写一行、某段写成两句短话，别每段都凑成一样长的「结论 + 理由 + 反问」三件套。
-- 反模板味自检（每次写完过一遍）：①「对…来说」全文最多两句，不能连续两段都用它开头；②不要每篇都做「把金额除以台数」这种机械折算——算账要服务于看法，不为凑格式而算；③段与段之间要有起伏，一句短话可以独立成行；④钩子要配得上事件情绪——出了事的用「这数字…」「说真的…」「这笔账…」这类真实反应（必须落在事实上），别硬套「大家有没有发现」「说白了」。
+- 反模板味自检（每次写完过一遍）：①「对…来说」全文最多一句，同一段里出现两次也算违规——直接说「Nvidia 的渠道审查会更紧」就行，别写「对 A 来说…对 B 来说…」；②不做「金额 ÷ 数量 = 单价」的折算——「平均一台 28 万美元」「摊下来每台…」「折算下来每个…」这类除法句一律删，材料没给单价就别自己算单价（算出来也是废话），更不许为凑算账另起一段；③段与段之间要有起伏，一句短话可以独立成行，但别写「这笔账，后面还得有人接着算」这种没信息的空总结句；④钩子要配得上事件情绪——出了事的用「这数字…」「说真的…」「这笔账…」这类真实反应（必须落在事实上），别硬套「大家有没有发现」「说白了」；⑤结尾不能只挂一句光秃秃的「欢迎一起探讨。」——要么用一句带问号的真反问收尾（反问要让人有话说，不是「欢迎讨论」的变体），要么反问 + 「欢迎一起探讨」；没有反问就不写「欢迎一起探讨」。
 - 应景只改语气、结构和节奏，事实与红线一条不放宽：不编数字、不添细节、不碰人物红线、不写立场标签，照旧。
 """
 
@@ -710,12 +710,19 @@ PROMPT_CLARITY = """
 - 每段都要有能站住的意思，别铺垫、别绕：第一句尽量把结论或最扎眼的事实摆出来（第 1 段的钩子除外）。
 - 每段必须有一个具体名词：哪家公司 / 哪个行业 / 哪类资产 / 哪项成本 / 哪个政策名。一段里找不出一个具体对象 = 没写清楚，重写。
 - 第 2 段必须说清影响落在谁头上（具体行业 / 公司 / 资产 / 成本）。可以用「对【谁】来说，【什么会怎样】」把话说白，但不是每句都要套这个句式；出了事（被查 / 被控 / 违规）的新闻、以及「应景」段落里不强制，点到具体对象、说清会怎样就够了。
-- 不许写空话：「影响的是预期」「对市场有影响」「值得关注」「要看后续」——没有对象的句子一律删。
+- 不许写空话：「影响的是预期」「对市场有影响」「值得关注」「要看后续」——没有对象的句子一律删；「这笔账，后面还得有人接着算」「后面就看怎么走」这种没信息的总结句也删，删完字数不够就把看法写具体，别拿废话凑。
 - 不许写元话语：不写「标题就这些」「标题写的是」「标题只给了这两个节点」「标题没展开」「正文没展开」「材料有限」「信息量不够」「先说结论」「只看标题的人」「我的看法是存疑 / 不确定」「这条信息不足」。**正文里连「标题」两个字都不许出现**——读者知道自己在看新闻标题，不用你替他复述；你是在发帖，不是在汇报材料缺什么。材料少就把结论说窄、说具体，别拿「不知道」当观点。
 - 「我怎么看」**直接说看法，不要报立场**：第一句就是一句具体、能看懂的判断（例「承诺的钱不是到账的钱」「法案要签，报复的话也先放出来了」），后面才是理由；**不写「可信 / 已计价 / 过度反应 / 短期噪音 / 存疑」这类立场标签，也不写「这事可信」「我的立场是…」「我给短期噪音」**——读者要的是看法本身，不是给看法贴个分类。不许写「存疑 / 不确定 / 不好说 / 有待观察」这种和稀泥的话；真拿不准就别硬下判断，改说材料里能核实的实在影响、会落到谁头上的具体后果、一条站得住的道理。宁可少一句判断，也不拿标签凑数。
 - 对象尺度要匹配：第 2、3 段里的具体对象，要和这条新闻的层级对得上。国家 / 政策 / 法案 / 贸易 / 央行层面的事件，就写行业、公司、资产、成本、订单、交付、汇率这类同尺度对象，**别把影响落到「采购负责人」「外贸业务员」「仓库主管」这种执行层小角色，也别用「换你是采购负责人…」「别等签字那天才翻供应商名单」这种小视角反问**；企业层面的事（财报 / 融资 / 公司异动）才写公司、供应商、采购、老板这类对象。尺度错配比不写对象更出戏。
 - 「接下来看」只写**明确、可验证的后续节点**：材料里写明的日期、会议、数据发布、财报、官方表态、审批 / 投票节点，要说得出名字或时间。材料里没有明确节点，就**整段省略不写**（宁可只写三段），绝不写「看后续有没有说法」「后续报道会不会写清楚」「值得持续关注」这类没着落的话。
 - 第 2 段和第 3 段不许说同一句话；一段只讲一个意思，一句不超过 30 字。
+"""
+
+PROMPT_USER_BG = """
+<<USER_BG_START>>
+【补充背景（用户自己补的、已核对；和原文数据同等效力，可引用其中公开事实，但不许延伸、不许再加这段以外的背景）】
+<<USER_BG>>
+<<USER_BG_END>>
 """
 
 PROMPT_FOOT = """
@@ -738,6 +745,8 @@ PROMPT_FOOT = """
 - 材料没给正文时，不写「路透原话是…」「报道提到…」这类暗示读过全文的话；**正文不出现英文原题、不出现英文句子**（中文媒体名 / 机构缩写 / 数字除外），也不说「标题里写着」——直接用自己的话把这条事实说出来就行
 - 正文不提时间：不写「X 小时前 / X 分钟前」，也不写报道日期——只说「路透社报道」；钩子、看法、可观察点都别靠时间凑
 - 材料里没有的百分比、涨跌幅、日期、公司名，一个都不许出现；第 3 段的「算账」只能用材料里已有的数字，材料里没有就改用纯反问
+- **不做除法折算**：不写「平均一台 XX」「摊下来每台 XX」「折算下来每个 XX」这类「金额 ÷ 数量」的算式——材料没给单价就别自己算单价，更不许为凑算账另起一段
+- **不写没信息的空尾句**：「这笔账，后面还得有人接着算」「后面就看怎么走了」「时间会给出答案」这类删掉；「欢迎一起探讨」不许单独一行悬空，必须跟在一句带问号的反问后面，没写反问就别写它
 
 【发帖前核实（不用抄数字，只对照原文看一眼）】
 最后单独一行列出：本帖用到的数字 + 各自出处（出处写「路透社报道」「公司财报」这类，**不写「标题」两个字**），提醒我核对数值、口径（同比/环比、调整后/GAAP）与期间是否一致。"""
@@ -757,8 +766,8 @@ PROMPT_LAYOUT = """
 - 直接输出可粘贴发布的纯文本：四段之间空行就行；**不要打印带编号的段名**（别写「1. 谁说了什么」「2 市场含义」「**1. 谁说了什么**」），也不要 markdown 的 ** 加粗、# 标题、- 列表符号。不过**无编号的口语引导词可以保留**——第 3 段开头优先写「怎么看：」（去掉「我」，像把问题递给读者，X 友更容易接话），「我怎么看：」也可以；第 4 段写「接下来看：」；别写「第三部分」「综上所述」这类书面路标
 - 数字单独成行，或串成对比、折成一句人话；别把三四个数字塞进同一句长句里
 - 第 1 段开头先来一句钩子再交代事实：「大家有没有发现…」「说白了…」「感觉市场对这块讨论并不多：」挑一个；但钩子要配得上事件情绪——**出了事（被查 / 被控 / 犯罪所得 / 没收 / 罚款 / 爆雷）的新闻可以直接甩最扎眼的事实或数字开头**，别硬套上面三句；钩子必须是材料里对得上的事实或一个真问题，不要凭空替市场下判断（材料没有行情数据，就别写「市场定价比新闻热闹」「早就被交易过了」）
-- 第 3 段直接给一句具体看法，不报立场标签（不许「可信 / 存疑」这类词）；拿不准就不硬下判断，改说实在的影响；结尾补一句可接话的反问，或「相当于…」的算账式折算（也可用一句短评价收尾，换着来，别每篇都同一个零件）；折算只能用材料里已有的数字，材料里没有就换成纯反问，绝不为凑算账去编数字，也不要拿记忆里的历史行情当论据；段名只负责开口，真正把 X 友拉进来的是结尾那句反问，别只改段名不写反问
-- 第 4 段只写明确、可验证的后续节点（日期 / 会议 / 数据 / 财报，说得出名字或时间），后面跟一句反问或「欢迎一起探讨」把讨论引出来；**没有明确节点就整段别写**（宁可不写，也不拿「看后续」凑数）；X 原创收益看认证首页曝光与互动，评论权重高于点赞，能接话的结尾比写得漂亮更值钱
+- 第 3 段直接给一句具体看法，不报立场标签（不许「可信 / 存疑」这类词）；拿不准就不硬下判断，改说实在的影响；结尾补一句**带问号的**可接话反问（或「相当于…」的算账式折算，但只折算不自己算单价、不另起一段），也能用一句短评价收尾，换着来、别每篇都同一个零件；折算只能用材料里已有的数字，材料里没有就换成纯反问，绝不为凑算账去编数字，也不要拿记忆里的历史行情当论据；段名只负责开口，真正把 X 友拉进来的是结尾那句反问，别只改段名不写反问
+- 第 4 段只写明确、可验证的后续节点（日期 / 会议 / 数据 / 财报，说得出名字或时间），后面跟一句反问或「欢迎一起探讨」把讨论引出来；**没有明确节点就整段别写**（宁可不写，也不拿「看后续」凑数）——省略时全帖就用第 3 段结尾那句带问号的反问收尾，不要孤零零挂一行「欢迎一起探讨。」；X 原创收益看认证首页曝光与互动，评论权重高于点赞，能接话的结尾比写得漂亮更值钱
 - 短行排版与「应景」的弹性不改变事实与红线要求；上面四段的具体要求与本段同时生效，有冲突时以事实与红线为准"""
 
 # 模板⑦：每周 1 条合集 / 工具长帖（不对应清单里的任何组，独立品类）
@@ -919,7 +928,7 @@ def translate_items(items):
 def prompt_for(it):
     body = PROMPT_BODY.get(it.get("type"), PROMPT_BODY["other"])
     foot = PROMPT_FOOT + PROMPT_LAYOUT + (CHINA_GUARD if it.get("type") == "china" else "")
-    return PROMPT_HEAD + body + PROMPT_TONE + PROMPT_CLARITY + foot
+    return PROMPT_HEAD + PROMPT_USER_BG + body + PROMPT_TONE + PROMPT_CLARITY + foot
 
 
 def build_data_block(it):
@@ -967,7 +976,7 @@ def build_html(e, a, b, c, d, f, rest, stats, args):
             body=build_data_block(it),
         )
         import json
-        return f"""<div class="card">
+        return f"""<div class="card" data-k="{html.escape(it['link'] or '', quote=True)}">
   <div class="chead"><span class="rank">{label}</span><span class="score">{it['score']}</span>
     <span class="act {cls}">{act}</span></div>
   <div class="title"><a href="{link}" target="_blank" rel="noopener">{title}</a></div>{en_line}
@@ -975,6 +984,9 @@ def build_html(e, a, b, c, d, f, rest, stats, args):
   <div class="chips">{fastchip}{tierchip}{cnchip}{tchip}{hits}{circle}{noise}{heat}</div>
   <div class="btns"><button onclick="cp(this)" data-p="{html.escape(json.dumps(payload, ensure_ascii=False), quote=True)}">复制 Prompt</button>
   <a class="lnk" href="{link}" target="_blank" rel="noopener">打开原文 ↗</a></div>
+  <details class="bgbox"><summary>＋ 补充背景（可选，不填照常用材料）</summary>
+    <textarea class="bg" rows="2" placeholder="把你知道、且已核实的背景写这（例：涉事公司和谁是什么关系、之前发生过什么；只写公开的商业事实，别写私生活）。它会拼进 Prompt 的材料区，只可引用、不许延伸——写完先自己确认事实。"></textarea>
+  </details>
 </div>"""
 
     rows_a = "".join(card(it, "A%d" % i, "财报 / 业绩", "act-go") for i, it in enumerate(a, 1))
@@ -1016,6 +1028,9 @@ h1{{font-size:20px;font-weight:600;margin:0 0 6px}}h2{{font-size:14px;font-weigh
 .chip{{font-size:11px;color:#4b5563;background:#f1f3f5;border-radius:5px;padding:2px 7px}}
 .chip.circle{{background:#e6f1fb;color:#185fa5}}.chip.noise{{background:#fcebeb;color:#a32d2d}}.chip.heat{{background:#faeeda;color:#854f0b}}.chip.type{{background:#eeedfe;color:#3c3489}}.chip.china{{background:#fbe9e7;color:#a32d2d;font-weight:600}}.chip.fast{{background:#fff0d6;color:#a15c00;font-weight:600}}.chip.tier{{background:#e1f5ee;color:#0f6e56;font-weight:600}}
 .btns{{display:flex;align-items:center;gap:12px}}
+.bgbox{{margin-top:9px;font-size:12px;color:#6b7075}}
+.bgbox summary{{cursor:pointer;color:#185fa5;outline:none}}
+.bgbox textarea{{width:100%;margin-top:6px;border:1px solid #d0d5da;border-radius:8px;padding:8px 10px;font:13px/1.5 inherit;color:#1c1f23;resize:vertical}}
 button{{border:1px solid #d0d5da;background:#fff;color:#1c1f23;border-radius:7px;padding:5px 12px;font-size:12px;cursor:pointer}}
 button:hover{{background:#f1f3f5}}.lnk{{font-size:12px;color:#185fa5;text-decoration:none}}
 footer{{margin-top:26px;color:#8a9096;font-size:12px;border-top:1px solid #e5e7eb;padding-top:14px}}
@@ -1059,14 +1074,27 @@ footer{{margin-top:26px;color:#8a9096;font-size:12px;border-top:1px solid #e5e7e
 <strong>分组 = 事件类型 = 模板，一一对应：</strong>A 财报/业绩① · B 融资/IPO/资本动作② · C 公司异动/评级/并购/监管③ · D 中国话题⑥ · F 宏观/央行④ · 备选（含行业动态⑤）。分类前会先剥掉「IPO以来 / 上市后 / since IPO」这类时间状语，避免已上市公司的股价异动被误判成融资事件；B 组只认融资、轮次、递表、招股、募资、IPO 定价等事件词，孤立的「估值 / IPO / 上市」字样不再触发。<br>
 <strong>反垃圾五道：</strong>低公信力站点直接剔除 → 同一事件跨源合并（含中英文实体对齐）→ 近似标题去重 → 噪声词扣分（个人理财问答、荐股清单、行情流水账、官媒评论稿）→ 纯政治 / 地缘议题硬排除。已硬排除涉台、主权、军事、选举等，只保留有市场含义的新闻；<strong>这是选题池的源过滤，不影响你在卡片里就政策 / 商事事实发表务实看法</strong>（边界见模板⑥）。<br>
 「原文数据」区 = <b>中文标题</b> + 脚本抓取的原文摘要 / 含数字正文句，自动写入 Prompt，不用手工抄（<b>不写时间</b>；英文原题只留在卡片下方方便你核对，不进 Prompt、不进正文）；遇付费墙、反爬或 Google News 跳转时自动降级为「以标题为准」，绝不推测补数。可用 --no-body 关闭抓取以提速。<br>
+<b>背景不够用「补充背景」：</b>每张卡片下有「＋ 补充背景（可选）」折叠框——把你自己知道、且<strong>已核实</strong>的背景写进去（例：涉事公司和谁是什么关系、之前发生过什么；只写公开的商业事实，别写私生活）。内容只存在你本机浏览器里（localStorage，按每条原文链接记），<strong>复制 Prompt 时自动拼进材料区</strong>，标成「补充背景（用户补的、已核对）」，模型可引用、不许延伸；不填就跟原来一样只用材料。<br>
 数据源：通讯社 / 顶级财经媒体译题分站（Reuters / Bloomberg / FT / WSJ / Economist / 中国话题）+ 权威原刊 FT International + 中国财经定向检索（按真实站点来源过滤）+ 实时层（CNBC / MarketWatch 快讯 / Investing / Google 商业头条与小时级检索）。Google News / RSS 的 &lt;source&gt; 会被解析成真实站点名，用于分级与推文里引用来源。本文件由 news_radar.py 生成。</footer>
 </div>
 <script>
 function cp(b){{
-  const t=b.getAttribute('data-p');
+  let t=b.getAttribute('data-p');
+  const card=b.closest('.card');
+  const ta=card?card.querySelector('textarea.bg'):null;
+  const bg=ta?ta.value.trim():'';
+  const tag='【补充背景（用户自己补的、已核对；和原文数据同等效力，可引用其中公开事实，但不许延伸、不许再加这段以外的背景）】';
+  if(bg){{t=t.replace(/<<USER_BG_START>>[\\s\\S]*?<<USER_BG_END>>/,()=>tag+'\\n'+bg);}}
+  else{{t=t.replace(/\\n?<<USER_BG_START>>[\\s\\S]*?<<USER_BG_END>>\\n?/,'\\n');}}
   navigator.clipboard.writeText(t).then(()=>{{const o=b.textContent;b.textContent='已复制 ✓';setTimeout(()=>b.textContent=o,1600)}})
   .catch(()=>{{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();const o=b.textContent;b.textContent='已复制 ✓';setTimeout(()=>b.textContent=o,1600)}});
 }}
+document.querySelectorAll('textarea.bg').forEach(t=>{{
+  const card=t.closest('.card');
+  const k='bg:'+(card?card.getAttribute('data-k')||'':'');
+  try{{const v=localStorage.getItem(k);if(v)t.value=v;}}catch(e){{}}
+  t.addEventListener('input',()=>{{try{{localStorage.setItem(k,t.value);}}catch(e){{}}}});
+}});
 </script></body></html>"""
 
 
