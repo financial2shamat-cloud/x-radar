@@ -352,16 +352,16 @@ def fetch_body_excerpt(url, timeout=8):
             "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8",
         })
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            raw = r.read(300000).decode("utf-8", "replace")
+            raw = r.read(900000).decode("utf-8", "replace")
     except Exception:
         return ""
     out = []
 
-    def add(t, prefix=""):
+    def add(t, prefix="", need_num=True):
         t = strip_tags(t)
         if not (25 <= len(t) <= 420):
             return
-        if not re.search(r"\d", t):
+        if need_num and not re.search(r"\d", t):
             return
         if any(n in t.lower() for n in BODY_NOISE):
             return
@@ -369,11 +369,11 @@ def fetch_body_excerpt(url, timeout=8):
         if line not in out:
             out.append(line)
 
-    # ① meta description / og:description：最稳，通常直接带关键数字
+    # ① meta description / og:description：最稳，通常直接带关键数字（没数字也算官方摘要，照收）
     for pat in (r'<meta[^>]+(?:property|name)="(?:og:)?description"[^>]+content="([^"]+)"',
                 r'<meta[^>]+content="([^"]+)"[^>]+(?:property|name)="(?:og:)?description"'):
         for v in re.findall(pat, raw, re.I):
-            add(v, "原文摘要：")
+            add(v, "原文摘要：", need_num=False)
     # ② JSON-LD 的 description
     for v in re.findall(r'"description"\s*:\s*"((?:[^"\\]|\\.){25,420})"', raw):
         try:
@@ -947,8 +947,31 @@ def prompt_for(it):
     return PROMPT_HEAD + PROMPT_USER_BG + body + PROMPT_TONE + PROMPT_CLARITY + PROMPT_SCOPE + foot
 
 
+def _rss_summary(sm, tl):
+    """RSS 自带的 description/summary：过滤掉 Google News 那种「标题 + 来源名」的壳。"""
+    sm = (sm or "").strip()
+    if not sm:
+        return ""
+    base = (tl or "").strip()
+    if base:
+        # Google News 的 description 是「标题 + 来源」，与标题高度相似 → 不算摘要
+        if difflib.SequenceMatcher(None, sm.lower(), base.lower()).ratio() > 0.80:
+            return ""
+        if sm.lower().startswith(base.lower()):
+            rest = sm[len(base):].strip(" -–—|·")
+            if len(rest) < 30:
+                return ""
+            sm = rest
+    if len(sm) < 60:
+        return ""
+    # 很多源（Bloomberg / FT）的 description 其实就是英文原标题：不带句号（或带问号）→ 不要，只收陈述句摘要
+    if sm[-1] not in ".。":
+        return ""
+    return sm[:420]
+
+
 def build_data_block(it):
-    """组装 Prompt 的数据区：中文标题 + 抓到的原文摘要/正文数字句（不再给英文原题）。"""
+    """组装 Prompt 的数据区：中文标题 + RSS 摘要 + 抓到的原文数字句（不再给英文原题）。"""
     lines = []
     tl = (it.get("title") or "").strip()
     zh = (it.get("title_zh") or "").strip()
@@ -956,13 +979,15 @@ def build_data_block(it):
         lines.append("- 中文标题（机器翻译，仅供参考）：" + zh)
     elif tl:
         lines.append("- 标题（源标题，供核对；正文用中文转述，不照抄英文）：" + tl[:220])
-    sm = (it.get("summary") or "").strip()
-    if sm and sm.lower() != tl.lower() and not zh and not tl:
-        lines.append("- 标题（源标题，供核对；正文用中文转述，不照抄英文）：" + sm[:220])
+    rss = _rss_summary(it.get("summary"), tl)
     body = it.get("body_excerpt") or ""
+    if rss and body and rss[:40].lower() in body.lower():
+        rss = ""
+    if rss:
+        lines.append("- 原文摘要（RSS 自带，可直接引用）：" + rss)
     if body:
         lines.extend(body.splitlines()[:5])
-    else:
+    elif not rss:
         lines.append("- 说明：本次只抓到上面这一句，没有正文/摘要；事实只能照这句字面写，不许扩写范围、不许补主体、数量、跌幅和机制解释")
     return "\n".join(lines) if lines else "（本次只取到标题；数字以标题为准，不要推测）"
 
