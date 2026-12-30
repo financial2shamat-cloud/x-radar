@@ -1080,9 +1080,12 @@ h1{{font-size:20px;font-weight:600;margin:0 0 6px}}h2{{font-size:14px;font-weigh
 button{{border:1px solid #d0d5da;background:#fff;color:#1c1f23;border-radius:7px;padding:5px 12px;font-size:12px;cursor:pointer}}
 button:hover{{background:#f1f3f5}}.lnk{{font-size:12px;color:#185fa5;text-decoration:none}}
 footer{{margin-top:26px;color:#8a9096;font-size:12px;border-top:1px solid #e5e7eb;padding-top:14px}}
+.online{{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;padding:8px 10px;background:#fff8e6;border:1px solid #f0d9a0;border-radius:8px;font-size:12.5px;color:#6b5a2e;cursor:pointer}}
+.online input{{margin-top:3px}}
 </style></head><body><div class="wrap">
 <h1>每日选题候选清单</h1>
 <div class="sub">{now.strftime('%Y-%m-%d %H:%M')} 生成 · 时间窗 {args.hours}h · 取 Top {args.top} · 仅做筛选，不做生成</div>
+<label class="online"><input type="checkbox" id="onlineChk"> <span><b>联网模式</b>（DeepSeek 开了「智能搜索」时勾上）——复制的 Prompt 会把材料规则改成「只允许打开原文链接这一篇、只引用里面写着的事实，不许把搜到的其它网站 / 其它事件 / 旧闻 / 股价写进来；打不开就按材料区写」。<b>默认不勾（智能搜索保持关闭）</b>；只在抓不到正文的卡片上试。</span></label>
 <div class="stats">
 <div class="stat"><b>{stats['fetched']}</b><span>抓取条目</span></div>
 <div class="stat"><b>{stats['unique']}</b><span>去重后</span></div>
@@ -1121,6 +1124,7 @@ footer{{margin-top:26px;color:#8a9096;font-size:12px;border-top:1px solid #e5e7e
 <strong>反垃圾五道：</strong>低公信力站点直接剔除 → 同一事件跨源合并（含中英文实体对齐）→ 近似标题去重 → 噪声词扣分（个人理财问答、荐股清单、行情流水账、官媒评论稿）→ 纯政治 / 地缘议题硬排除。已硬排除涉台、主权、军事、选举等，只保留有市场含义的新闻；<strong>这是选题池的源过滤，不影响你在卡片里就政策 / 商事事实发表务实看法</strong>（边界见模板⑥）。<br>
 「原文数据」区 = <b>中文标题</b> + 脚本抓取的原文摘要 / 含数字正文句，自动写入 Prompt，不用手工抄（<b>不写时间</b>；英文原题只留在卡片下方方便你核对，不进 Prompt、不进正文）；遇付费墙、反爬或 Google News 跳转时自动降级为「以标题为准」，绝不推测补数。可用 --no-body 关闭抓取以提速。<br>
 <b>关于「读原文正文」：</b>Prompt 里的「原文」那行只是链接文本，<b>AI 本身不会打开网页</b>（DeepSeek 智能搜索保持关闭，开着会编材料外的数字）；脚本会尽力抓正文，但 Google News RSS 的跳转链接和 Bloomberg 等付费墙 / 403 站点读不到内容，这时材料区只有一行译题。所以新增「<b>＋ 粘贴原文正文</b>」折叠框：点「打开原文 ↗」→ 复制正文里关键段落 / 数字句贴进去 → 复制 Prompt 时会标成「原文正文（用户粘贴）」，<b>模型以它为准、标题只用来点题</b>，并自动删掉「本次只抓到这一句」的说明行。Prompt 里已写明「你读不到那个链接，不许假装读过、不许凭标题猜内容」。<br>
+<b>想开智能搜索？用页面顶部「联网模式」勾选框（2026-12-30 加）：</b>默认不勾（智能搜索保持关闭）。勾上后复制的 Prompt 会把材料规则换成<b>联网版</b>——「只允许打开原文链接这一篇、只引用里面明确写着的事实；不许再搜其它关键词、不许把搜索结果里其它网站 / 其它事件 / 旧闻 / 股价写进来；打不开或没搜到就按材料区写」。注意这是 Prompt 层的软约束：DeepSeek 的智能搜索是搜索引擎行为，会自己找关键词，不能保证只看这一个链接——<b>只在抓不到正文的卡片上试，发前自己核对一遍输出有没有串进别的事件/数字</b>。<br>
 <b>背景不够用「补充背景」：</b>每张卡片下有「＋ 补充背景（可选）」折叠框——把你自己知道、且<strong>已核实</strong>的背景写进去（例：涉事公司和谁是什么关系、之前发生过什么；<strong>公开报道过的人物关系、私人往事也可以写</strong>，注明是哪家媒体报的即可，别写没出处的小道消息）。内容只存在你本机浏览器里（localStorage，按每条原文链接记），<strong>复制 Prompt 时自动拼进材料区</strong>，标成「补充背景（用户补的、已核对）」，模型可引用、不许延伸；不填就跟原来一样只用材料。<b>只有标题、抓不到正文时尤其要用</b>：点「打开原文 ↗」看一眼，把关键的公司名 / 数量 / 跌幅贴进「原文正文」或填进这里，否则 AI 只能照译题字面写，容易把「三只股票」写成「整个板块」；Prompt 里已加「范围不许扩写」规则兜底。两个框都填时<b>正文优先、背景补充</b>，按钮会显示「已复制 ✓ 含正文+背景」。<br>
 数据源：通讯社 / 顶级财经媒体译题分站（Reuters / Bloomberg / FT / WSJ / Economist / 中国话题）+ 权威原刊 FT International + 中国财经定向检索（按真实站点来源过滤）+ 实时层（CNBC / MarketWatch 快讯 / Investing / Google 商业头条与小时级检索）。Google News / RSS 的 &lt;source&gt; 会被解析成真实站点名，用于分级与推文里引用来源。本文件由 news_radar.py 生成。</footer>
 </div>
@@ -1145,7 +1149,12 @@ function cp(b){{
     if(re.test(t)){{t=t.replace(re,()=>ins);}}
     else{{t=t.replace(/【材料】\\n?/,m=>m+ins);}}
   }}else{{t=t.replace(re,'\\n');}}
-  const done=txt&&bg?'已复制 ✓ 含正文+背景':txt?'已复制 ✓ 含原文正文':bg?'已复制 ✓ 含补充背景':'已复制 ✓';
+  const chk=document.getElementById('onlineChk');
+  if(chk&&chk.checked){{
+    const ONLINE='- 上面「原文」那一行是原文链接，**只允许打开并引用这一个链接里的内容**：只把里面明确写着的事实写进帖子；不许再搜其它关键词、不许把搜索结果里其它网站 / 其它事件 / 旧闻 / 历史数据 / 股价写进来（哪怕看起来相关）；链接打不开或没搜到，就只按下面材料区写，不许凭搜索摘要猜。';
+    t=t.replace(/- 上面「原文」那一行[^\\n]*\\n/,()=>ONLINE+'\\n');
+  }}
+  const done=(txt&&bg?'已复制 ✓ 含正文+背景':txt?'已复制 ✓ 含原文正文':bg?'已复制 ✓ 含补充背景':'已复制 ✓')+(chk&&chk.checked?' · 联网模式':'');
   const flash=()=>{{const o=b.textContent;b.textContent=done;setTimeout(()=>b.textContent=o,1800)}};
   const fallback=()=>{{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();flash();}};
   if(navigator.clipboard&&navigator.clipboard.writeText){{navigator.clipboard.writeText(t).then(flash,fallback);}}else{{fallback();}}
@@ -1156,6 +1165,11 @@ document.querySelectorAll('textarea.bg,textarea.txt').forEach(t=>{{
   try{{const v=localStorage.getItem(k);if(v)t.value=v;}}catch(e){{}}
   t.addEventListener('input',()=>{{try{{localStorage.setItem(k,t.value);}}catch(e){{}}}});
 }});
+const ochk=document.getElementById('onlineChk');
+if(ochk){{
+  try{{if(localStorage.getItem('online')==='1')ochk.checked=true;}}catch(e){{}}
+  ochk.addEventListener('change',()=>{{try{{localStorage.setItem('online',ochk.checked?'1':'0');}}catch(e){{}}}});
+}}
 </script></body></html>"""
 
 
