@@ -648,6 +648,11 @@ PROMPT_HEAD = """你是 X 上中文金融资讯账号的「嘴替」写作助手
 原文：{link}
 【原文数据（脚本自动抓取，可直接引用，不用手工抄）】
 {body}
+
+【材料怎么用（重要）】
+- 上面「原文」那一行只是给你核对用的链接，**你读不到它的内容**：不许假装读过、不许写「报道提到…」「原文里说…」，不许凭链接或标题猜里面写了什么，也不许拿你记忆里的同类新闻来补内容。
+- 事实优先级：下面的「原文正文（用户粘贴）」>「补充背景」>「原文数据（脚本抓取）」> 中文标题。有正文时以正文为准，标题只用来点题，不许和正文矛盾；补充背景里的公开事实可引用，但不许延伸。
+- 没有正文、也没有补充背景时，只按材料里写明的事实写，不许扩写范围、不许补主体、数量、跌幅和机制解释（见「范围不许扩写」）。
 """
 
 PROMPT_BODY = {
@@ -723,7 +728,7 @@ PROMPT_CLARITY = """
 PROMPT_SCOPE = """
 【范围不许扩写（材料只给一句时最容易写歪，务必遵守）】
 - 材料里的主体是什么就写什么，**别把局部说成整体**：说「香港科技股」不等于「所有港股 / 整个板块 / 全市场」，不许写「集体」「普遍」「全面」「普跌」「板块整体」这类把范围放大的词；反过来，材料（含补充背景）没给具体公司名、数量、跌幅，就不许自己点名、不许写「三只 / 数只」、不许补百分比或涨跌幅度。
-- 如果「补充背景」里给了具体公司名、数量、跌幅，就以补充背景为准写具体对象，但也不许从这几家再扩成整个板块。
+- 如果「原文正文（用户粘贴）」或「补充背景」里给了具体公司名、数量、跌幅，就以它们为准写具体对象，标题里泛化的集合名词不要再拿来定范围；但也不许从这几家再扩成整个板块。
 - 集合名词（港股 / 科技股 / 中概股 / 市场 / 行业 / 板块）只按字面用一次当主体，不许拿它做板块级推演，也不许把影响扩到材料没提过的同板块公司。
 - 机制常识不是材料：像解禁 / 禁售期到期「意味着早期股东和员工能卖了」「浮盈变成可卖的股票」「一年前 IPO 定价撑住的估值」这类解释，材料没写就别当事实陈述；看法段可以讲道理，但要落在判断上，别伪装成报道里的内容。
 - 事实段只写这一句字面能核实的信息（谁 / 什么事 / 哪家媒体报的）；看法和反问可以展开，但落点必须还在这一句给的主体上，别中途换成更大的对象。材料只有一句时，宁可把帖子写窄、写具体，也不要靠常识把范围撑大。
@@ -997,6 +1002,9 @@ def build_html(e, a, b, c, d, f, rest, stats, args):
   <div class="chips">{fastchip}{tierchip}{cnchip}{tchip}{hits}{circle}{noise}{heat}</div>
   <div class="btns"><button onclick="cp(this)" data-p="{html.escape(json.dumps(payload, ensure_ascii=False), quote=True)}">复制 Prompt</button>
   <a class="lnk" href="{link}" target="_blank" rel="noopener">打开原文 ↗</a></div>
+  <details class="bgbox"><summary>＋ 粘贴原文正文（抓不到正文时最有用，以它为准）</summary>
+    <textarea class="txt" rows="4" placeholder="点「打开原文 ↗」，把正文里关键段落 / 含数字的段落复制贴这里（不用全文）。复制 Prompt 时会标成「原文正文（用户粘贴）」拼进材料区，模型以它为准、标题只用来点题；贴之前自己核对一遍，别把导航、广告、推荐阅读一起贴进来。"></textarea>
+  </details>
   <details class="bgbox"><summary>＋ 补充背景（可选，不填照常用材料）</summary>
     <textarea class="bg" rows="2" placeholder="把你知道、且已核实的背景写这（例：涉事公司和谁是什么关系、之前发生过什么；公开报道过的事实、人物关系都能写，最好注明是哪家媒体报的）。它会拼进 Prompt 的材料区，只可引用、不许延伸——写完先自己确认事实。"></textarea>
   </details>
@@ -1087,7 +1095,8 @@ footer{{margin-top:26px;color:#8a9096;font-size:12px;border-top:1px solid #e5e7e
 <strong>分组 = 事件类型 = 模板，一一对应：</strong>A 财报/业绩① · B 融资/IPO/资本动作② · C 公司异动/评级/并购/监管③ · D 中国话题⑥ · F 宏观/央行④ · 备选（含行业动态⑤）。分类前会先剥掉「IPO以来 / 上市后 / since IPO」这类时间状语，避免已上市公司的股价异动被误判成融资事件；B 组只认融资、轮次、递表、招股、募资、IPO 定价等事件词，孤立的「估值 / IPO / 上市」字样不再触发。<br>
 <strong>反垃圾五道：</strong>低公信力站点直接剔除 → 同一事件跨源合并（含中英文实体对齐）→ 近似标题去重 → 噪声词扣分（个人理财问答、荐股清单、行情流水账、官媒评论稿）→ 纯政治 / 地缘议题硬排除。已硬排除涉台、主权、军事、选举等，只保留有市场含义的新闻；<strong>这是选题池的源过滤，不影响你在卡片里就政策 / 商事事实发表务实看法</strong>（边界见模板⑥）。<br>
 「原文数据」区 = <b>中文标题</b> + 脚本抓取的原文摘要 / 含数字正文句，自动写入 Prompt，不用手工抄（<b>不写时间</b>；英文原题只留在卡片下方方便你核对，不进 Prompt、不进正文）；遇付费墙、反爬或 Google News 跳转时自动降级为「以标题为准」，绝不推测补数。可用 --no-body 关闭抓取以提速。<br>
-<b>背景不够用「补充背景」：</b>每张卡片下有「＋ 补充背景（可选）」折叠框——把你自己知道、且<strong>已核实</strong>的背景写进去（例：涉事公司和谁是什么关系、之前发生过什么；<strong>公开报道过的人物关系、私人往事也可以写</strong>，注明是哪家媒体报的即可，别写没出处的小道消息）。内容只存在你本机浏览器里（localStorage，按每条原文链接记），<strong>复制 Prompt 时自动拼进材料区</strong>，标成「补充背景（用户补的、已核对）」，模型可引用、不许延伸；不填就跟原来一样只用材料。<b>只有标题、抓不到正文时尤其要用</b>：点「打开原文 ↗」看一眼，把关键的公司名 / 数量 / 跌幅填进去，否则 AI 只能照译题字面写，容易把「三只股票」写成「整个板块」；Prompt 里已加「范围不许扩写」规则兜底。<br>
+<b>关于「读原文正文」：</b>Prompt 里的「原文」那行只是链接文本，<b>AI 本身不会打开网页</b>（DeepSeek 智能搜索保持关闭，开着会编材料外的数字）；脚本会尽力抓正文，但 Google News RSS 的跳转链接和 Bloomberg 等付费墙 / 403 站点读不到内容，这时材料区只有一行译题。所以新增「<b>＋ 粘贴原文正文</b>」折叠框：点「打开原文 ↗」→ 复制正文里关键段落 / 数字句贴进去 → 复制 Prompt 时会标成「原文正文（用户粘贴）」，<b>模型以它为准、标题只用来点题</b>，并自动删掉「本次只抓到这一句」的说明行。Prompt 里已写明「你读不到那个链接，不许假装读过、不许凭标题猜内容」。<br>
+<b>背景不够用「补充背景」：</b>每张卡片下有「＋ 补充背景（可选）」折叠框——把你自己知道、且<strong>已核实</strong>的背景写进去（例：涉事公司和谁是什么关系、之前发生过什么；<strong>公开报道过的人物关系、私人往事也可以写</strong>，注明是哪家媒体报的即可，别写没出处的小道消息）。内容只存在你本机浏览器里（localStorage，按每条原文链接记），<strong>复制 Prompt 时自动拼进材料区</strong>，标成「补充背景（用户补的、已核对）」，模型可引用、不许延伸；不填就跟原来一样只用材料。<b>只有标题、抓不到正文时尤其要用</b>：点「打开原文 ↗」看一眼，把关键的公司名 / 数量 / 跌幅贴进「原文正文」或填进这里，否则 AI 只能照译题字面写，容易把「三只股票」写成「整个板块」；Prompt 里已加「范围不许扩写」规则兜底。两个框都填时<b>正文优先、背景补充</b>，按钮会显示「已复制 ✓ 含正文+背景」。<br>
 数据源：通讯社 / 顶级财经媒体译题分站（Reuters / Bloomberg / FT / WSJ / Economist / 中国话题）+ 权威原刊 FT International + 中国财经定向检索（按真实站点来源过滤）+ 实时层（CNBC / MarketWatch 快讯 / Investing / Google 商业头条与小时级检索）。Google News / RSS 的 &lt;source&gt; 会被解析成真实站点名，用于分级与推文里引用来源。本文件由 news_radar.py 生成。</footer>
 </div>
 <script>
@@ -1096,22 +1105,29 @@ function cp(b){{
   try{{t=JSON.parse(t);}}catch(e){{}}
   const card=b.closest('.card');
   const ta=card?card.querySelector('textarea.bg'):null;
+  const tx=card?card.querySelector('textarea.txt'):null;
   const bg=ta?ta.value.trim():'';
-  const tag='【补充背景（用户自己补的、已核对；和原文数据同等效力，可引用其中公开事实——包括公开报道的人物关系、私人往事，但不许延伸、不许再加这段以外的背景）】';
+  const txt=tx?tx.value.trim():'';
+  const tagBg='【补充背景（用户自己补的、已核对；和原文数据同等效力，可引用其中公开事实——包括公开报道的人物关系、私人往事，但不许延伸、不许再加这段以外的背景）】';
+  const tagTxt='【原文正文（用户从原文粘贴、已核对；以它为准，标题只用来点题，不许拿标题去推翻它；只可引用其中事实，不许延伸）】';
   const re=/\\n?<<USER_BG_START>>[\\s\\S]*?<<USER_BG_END>>\\n?/;
-  if(bg){{
+  const blocks=[];
+  if(txt)blocks.push(tagTxt+'\\n'+txt);
+  if(bg)blocks.push(tagBg+'\\n'+bg);
+  if(blocks.length){{
     t=t.replace(/- 说明：本次只抓到上面这一句[^\\n]*\\n?/,'');
-    if(re.test(t)){{t=t.replace(re,()=>'\\n'+tag+'\\n'+bg+'\\n');}}
-    else{{t=t.replace(/【材料】\\n?/,m=>m+'\\n'+tag+'\\n'+bg+'\\n');}}
+    const ins='\\n'+blocks.join('\\n\\n')+'\\n';
+    if(re.test(t)){{t=t.replace(re,()=>ins);}}
+    else{{t=t.replace(/【材料】\\n?/,m=>m+ins);}}
   }}else{{t=t.replace(re,'\\n');}}
-  const done=bg?'已复制 ✓ 含补充背景':'已复制 ✓';
+  const done=txt&&bg?'已复制 ✓ 含正文+背景':txt?'已复制 ✓ 含原文正文':bg?'已复制 ✓ 含补充背景':'已复制 ✓';
   const flash=()=>{{const o=b.textContent;b.textContent=done;setTimeout(()=>b.textContent=o,1800)}};
   const fallback=()=>{{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();flash();}};
   if(navigator.clipboard&&navigator.clipboard.writeText){{navigator.clipboard.writeText(t).then(flash,fallback);}}else{{fallback();}}
 }}
-document.querySelectorAll('textarea.bg').forEach(t=>{{
+document.querySelectorAll('textarea.bg,textarea.txt').forEach(t=>{{
   const card=t.closest('.card');
-  const k='bg:'+(card?card.getAttribute('data-k')||'':'');
+  const k=(t.classList.contains('txt')?'txt:':'bg:')+(card?card.getAttribute('data-k')||'':'');
   try{{const v=localStorage.getItem(k);if(v)t.value=v;}}catch(e){{}}
   t.addEventListener('input',()=>{{try{{localStorage.setItem(k,t.value);}}catch(e){{}}}});
 }});
