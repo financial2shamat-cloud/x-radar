@@ -250,6 +250,7 @@ T_FUND_STRONG = [
 T_CORPORATE = [
     "股价", "大涨", "暴跌", "反弹", "创新高", "创新低", "连涨", "连跌", "涨超", "跌超",
     "市值蒸发", "市值缩水", "涨幅", "跌幅", "跳水", "拉升", "回撤", "跌停", "涨停",
+    "禁售期", "解禁", "锁定期", "禁售期到期",
     "评级", "上调至", "下调至", "目标价", "首次覆盖", "升评", "降评",
     "关税", "贸易规则", "出口管制", "制裁", "产业政策",
     "回购", "分红", "派息", "拆股", "财报电话会", "buyback", "dividend",
@@ -257,7 +258,8 @@ T_CORPORATE = [
     "调查", "起诉", "诉讼", "罚款", "处罚", "反垄断", "制裁", "禁令", "召回", "罢工",
     "辞职", "离职", "免职", "破产", "违约", "黑客", "数据泄露", "事故", "爆炸", "火灾",
     "崩盘", "闪崩", "熔断", "宕机", "欺诈", "造假", "审计", "丑闻",
-    "shares", "stock", "rally", "slump", "plunge", "surge", "tumbles", "soars", "slides",
+    "shares", "stock", "stocks", "rally", "slump", "plunge", "surge", "tumble", "tumbles", "soars", "slides",
+    "lockup", "lockups", "lock-up", "lockups expire",
     "record high", "record low", "selloff", "sell-off", "market cap", "biggest drop",
     "worst drop", "drop", "streak", "snaps", "decline", "slides", "drops", "falls",
     "upgrade", "downgrade", "price target", "rating",
@@ -718,6 +720,15 @@ PROMPT_CLARITY = """
 - 第 2 段和第 3 段不许说同一句话；一段只讲一个意思，一句不超过 30 字。
 """
 
+PROMPT_SCOPE = """
+【范围不许扩写（材料只给一句时最容易写歪，务必遵守）】
+- 材料里的主体是什么就写什么，**别把局部说成整体**：说「香港科技股」不等于「所有港股 / 整个板块 / 全市场」，不许写「集体」「普遍」「全面」「普跌」「板块整体」这类把范围放大的词；反过来，材料（含补充背景）没给具体公司名、数量、跌幅，就不许自己点名、不许写「三只 / 数只」、不许补百分比或涨跌幅度。
+- 如果「补充背景」里给了具体公司名、数量、跌幅，就以补充背景为准写具体对象，但也不许从这几家再扩成整个板块。
+- 集合名词（港股 / 科技股 / 中概股 / 市场 / 行业 / 板块）只按字面用一次当主体，不许拿它做板块级推演，也不许把影响扩到材料没提过的同板块公司。
+- 机制常识不是材料：像解禁 / 禁售期到期「意味着早期股东和员工能卖了」「浮盈变成可卖的股票」「一年前 IPO 定价撑住的估值」这类解释，材料没写就别当事实陈述；看法段可以讲道理，但要落在判断上，别伪装成报道里的内容。
+- 事实段只写这一句字面能核实的信息（谁 / 什么事 / 哪家媒体报的）；看法和反问可以展开，但落点必须还在这一句给的主体上，别中途换成更大的对象。材料只有一句时，宁可把帖子写窄、写具体，也不要靠常识把范围撑大。
+"""
+
 PROMPT_USER_BG = """
 <<USER_BG_START>>
 【补充背景（用户自己补的、已核对；和原文数据同等效力，可引用其中公开事实——包括公开报道的人物关系、私人往事，但不许延伸、不许再加这段以外的背景）】
@@ -928,7 +939,7 @@ def translate_items(items):
 def prompt_for(it):
     body = PROMPT_BODY.get(it.get("type"), PROMPT_BODY["other"])
     foot = PROMPT_FOOT + PROMPT_LAYOUT + (CHINA_GUARD if it.get("type") == "china" else "")
-    return PROMPT_HEAD + PROMPT_USER_BG + body + PROMPT_TONE + PROMPT_CLARITY + foot
+    return PROMPT_HEAD + PROMPT_USER_BG + body + PROMPT_TONE + PROMPT_CLARITY + PROMPT_SCOPE + foot
 
 
 def build_data_block(it):
@@ -946,6 +957,8 @@ def build_data_block(it):
     body = it.get("body_excerpt") or ""
     if body:
         lines.extend(body.splitlines()[:5])
+    else:
+        lines.append("- 说明：本次只抓到上面这一句，没有正文/摘要；事实只能照这句字面写，不许扩写范围、不许补主体、数量、跌幅和机制解释")
     return "\n".join(lines) if lines else "（本次只取到标题；数字以标题为准，不要推测）"
 
 
@@ -1074,7 +1087,7 @@ footer{{margin-top:26px;color:#8a9096;font-size:12px;border-top:1px solid #e5e7e
 <strong>分组 = 事件类型 = 模板，一一对应：</strong>A 财报/业绩① · B 融资/IPO/资本动作② · C 公司异动/评级/并购/监管③ · D 中国话题⑥ · F 宏观/央行④ · 备选（含行业动态⑤）。分类前会先剥掉「IPO以来 / 上市后 / since IPO」这类时间状语，避免已上市公司的股价异动被误判成融资事件；B 组只认融资、轮次、递表、招股、募资、IPO 定价等事件词，孤立的「估值 / IPO / 上市」字样不再触发。<br>
 <strong>反垃圾五道：</strong>低公信力站点直接剔除 → 同一事件跨源合并（含中英文实体对齐）→ 近似标题去重 → 噪声词扣分（个人理财问答、荐股清单、行情流水账、官媒评论稿）→ 纯政治 / 地缘议题硬排除。已硬排除涉台、主权、军事、选举等，只保留有市场含义的新闻；<strong>这是选题池的源过滤，不影响你在卡片里就政策 / 商事事实发表务实看法</strong>（边界见模板⑥）。<br>
 「原文数据」区 = <b>中文标题</b> + 脚本抓取的原文摘要 / 含数字正文句，自动写入 Prompt，不用手工抄（<b>不写时间</b>；英文原题只留在卡片下方方便你核对，不进 Prompt、不进正文）；遇付费墙、反爬或 Google News 跳转时自动降级为「以标题为准」，绝不推测补数。可用 --no-body 关闭抓取以提速。<br>
-<b>背景不够用「补充背景」：</b>每张卡片下有「＋ 补充背景（可选）」折叠框——把你自己知道、且<strong>已核实</strong>的背景写进去（例：涉事公司和谁是什么关系、之前发生过什么；<strong>公开报道过的人物关系、私人往事也可以写</strong>，注明是哪家媒体报的即可，别写没出处的小道消息）。内容只存在你本机浏览器里（localStorage，按每条原文链接记），<strong>复制 Prompt 时自动拼进材料区</strong>，标成「补充背景（用户补的、已核对）」，模型可引用、不许延伸；不填就跟原来一样只用材料。<br>
+<b>背景不够用「补充背景」：</b>每张卡片下有「＋ 补充背景（可选）」折叠框——把你自己知道、且<strong>已核实</strong>的背景写进去（例：涉事公司和谁是什么关系、之前发生过什么；<strong>公开报道过的人物关系、私人往事也可以写</strong>，注明是哪家媒体报的即可，别写没出处的小道消息）。内容只存在你本机浏览器里（localStorage，按每条原文链接记），<strong>复制 Prompt 时自动拼进材料区</strong>，标成「补充背景（用户补的、已核对）」，模型可引用、不许延伸；不填就跟原来一样只用材料。<b>只有标题、抓不到正文时尤其要用</b>：点「打开原文 ↗」看一眼，把关键的公司名 / 数量 / 跌幅填进去，否则 AI 只能照译题字面写，容易把「三只股票」写成「整个板块」；Prompt 里已加「范围不许扩写」规则兜底。<br>
 数据源：通讯社 / 顶级财经媒体译题分站（Reuters / Bloomberg / FT / WSJ / Economist / 中国话题）+ 权威原刊 FT International + 中国财经定向检索（按真实站点来源过滤）+ 实时层（CNBC / MarketWatch 快讯 / Investing / Google 商业头条与小时级检索）。Google News / RSS 的 &lt;source&gt; 会被解析成真实站点名，用于分级与推文里引用来源。本文件由 news_radar.py 生成。</footer>
 </div>
 <script>
@@ -1087,6 +1100,7 @@ function cp(b){{
   const tag='【补充背景（用户自己补的、已核对；和原文数据同等效力，可引用其中公开事实——包括公开报道的人物关系、私人往事，但不许延伸、不许再加这段以外的背景）】';
   const re=/\\n?<<USER_BG_START>>[\\s\\S]*?<<USER_BG_END>>\\n?/;
   if(bg){{
+    t=t.replace(/- 说明：本次只抓到上面这一句[^\\n]*\\n?/,'');
     if(re.test(t)){{t=t.replace(re,()=>'\\n'+tag+'\\n'+bg+'\\n');}}
     else{{t=t.replace(/【材料】\\n?/,m=>m+'\\n'+tag+'\\n'+bg+'\\n');}}
   }}else{{t=t.replace(re,'\\n');}}
