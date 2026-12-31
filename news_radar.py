@@ -6,7 +6,7 @@ X 金融账号 · 每日选题雷达（零第三方依赖）
     python news_radar.py                 # 抓当天候选，输出 HTML 清单
     python news_radar.py --hours 48      # 放宽时间窗
     python news_radar.py --top 30        # 调整总候选条数（默认 30）
-    python news_radar.py --per-group 5   # 每组各取几条优选（默认 5，共 A/B/C/D/E 五组）
+    python news_radar.py --per-group 10  # 每组各取几条优选（默认 10，页面先显示 5 条，另 5 条在「更多」里）
     python news_radar.py --out my.html   # 指定输出文件
     python news_radar.py --notify        # 生成后把精选推到 WhatsApp(CallMeBot) / Telegram（读环境变量）
     python news_radar.py --no-body       # 跳过原文正文抓取（最快，Prompt 不带自动数据）
@@ -1035,13 +1035,24 @@ def build_html(e, a, b, c, d, f, rest, stats, args):
   </details>
 </div>"""
 
-    rows_a = "".join(card(it, "A%d" % i, "财报 / 业绩", "act-go") for i, it in enumerate(a, 1))
-    rows_b = "".join(card(it, "B%d" % i, "融资 / IPO / 资本动作", "act-fund") for i, it in enumerate(b, 1))
-    rows_c = "".join(card(it, "C%d" % i, "公司异动 / 监管", "act-hot") for i, it in enumerate(c, 1))
-    rows_d = "".join(card(it, "D%d" % i, "中国话题", "act-china") for i, it in enumerate(d, 1))
-    rows_e = "".join(card(it, "E%d" % i, "实时 · 重磅", "act-fast") for i, it in enumerate(e, 1))
-    rows_f = "".join(card(it, "F%d" % i, "宏观 / 央行", "act-hot") for i, it in enumerate(f, 1))
-    rows_r = "".join(card(it, "备%d" % i, "备选", "act-low") for i, it in enumerate(rest, 1))
+    def split_rows(items, prefix, act, cls, show=5):
+        """每组保留 show*2 条：前 show 条直接显示，其余收进「更多」折叠按钮。"""
+        cards = [card(it, "%s%d" % (prefix, i), act, cls) for i, it in enumerate(items, 1)]
+        head = "".join(cards[:show])
+        tail = cards[show:]
+        if not tail:
+            return head
+        return head + ('<details class="morebox"><summary>＋ 更多 %d 条（本组第 %d–%d 条，点开看）</summary>'
+                       '<div class="morecards">%s</div></details>'
+                       % (len(tail), show + 1, len(cards), "".join(tail)))
+
+    rows_a = split_rows(a, "A", "财报 / 业绩", "act-go")
+    rows_b = split_rows(b, "B", "融资 / IPO / 资本动作", "act-fund")
+    rows_c = split_rows(c, "C", "公司异动 / 监管", "act-hot")
+    rows_d = split_rows(d, "D", "中国话题", "act-china")
+    rows_e = split_rows(e, "E", "实时 · 重磅", "act-fast")
+    rows_f = split_rows(f, "F", "宏观 / 央行", "act-hot")
+    rows_r = split_rows(rest, "备", "备选", "act-low")
     pg = args.per_group
     empty_e = '<p class="empty">今天没有实时热点候选，检查实时源是否抓取失败，或放宽 --hours。</p>'
     empty_a = '<p class="empty">今天没有财报 / 业绩指引类候选，可去其它组或备选里找。</p>'
@@ -1082,6 +1093,11 @@ button:hover{{background:#f1f3f5}}.lnk{{font-size:12px;color:#185fa5;text-decora
 footer{{margin-top:26px;color:#8a9096;font-size:12px;border-top:1px solid #e5e7eb;padding-top:14px}}
 .online{{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;padding:8px 10px;background:#fff8e6;border:1px solid #f0d9a0;border-radius:8px;font-size:12.5px;color:#6b5a2e;cursor:pointer}}
 .online input{{margin-top:3px}}
+.morebox{{margin:10px 0 4px}}
+.morebox>summary{{display:inline-block;cursor:pointer;list-style:none;padding:7px 14px;border:1px dashed #b9c4d0;border-radius:8px;background:#fff;color:#185fa5;font-size:13px;font-weight:600}}
+.morebox>summary::-webkit-details-marker{{display:none}}
+.morebox[open]>summary{{border-style:solid;background:#eef5fc}}
+.morecards{{margin-top:10px}}
 </style></head><body><div class="wrap">
 <h1>每日选题候选清单</h1>
 <div class="sub">{now.strftime('%Y-%m-%d %H:%M')} 生成 · 时间窗 {args.hours}h · 取 Top {args.top} · 仅做筛选，不做生成</div>
@@ -1098,21 +1114,21 @@ footer{{margin-top:26px;color:#8a9096;font-size:12px;border-top:1px solid #e5e7e
 <div class="stat"><b>{stats['feeds']}</b><span>数据源</span></div>
 <div class="stat"><b>{stats['failed']}</b><span>失败源</span></div>
 </div>
-<div class="note"><strong>用法：</strong>六组各 {pg} 条，<strong>组名、类型标签、模板一一对应</strong>（不再出现「已上市公司股价异动被放进融资组」这种错位）。<strong>E 组（置顶）= 实时热点 / 重磅</strong>：来自官方快讯与分钟级市场源，按「新鲜度 + 多家同时报道」排序，是今天最值得抢发的一条；其余五组按事件类型分：A 财报 / 业绩与指引（模板①）· B 融资 / IPO / 上市与资本动作（模板②，<strong>只收融资事件，不收已上市公司的股价异动</strong>）· C 公司异动 / 评级 / 并购 / 监管（模板③）· D 中国话题（模板⑥）· F 宏观数据 / 央行政策（模板④）。每天仍只挑 1–2 条，<strong>点「复制 Prompt」会按该条的类型自动套用对应模板</strong>（主帖 250–400 字、四段内部拆短行、开头一句钩子、结尾留能接话的反问）。<br>
+<div class="note"><strong>用法：</strong>六组各 {pg} 条（每组先显示 5 条，另外 5 条点组内「＋ 更多」按钮展开；备选区同样），<strong>组名、类型标签、模板一一对应</strong>（不再出现「已上市公司股价异动被放进融资组」这种错位）。<strong>E 组（置顶）= 实时热点 / 重磅</strong>：来自官方快讯与分钟级市场源，按「新鲜度 + 多家同时报道」排序，是今天最值得抢发的一条；其余五组按事件类型分：A 财报 / 业绩与指引（模板①）· B 融资 / IPO / 上市与资本动作（模板②，<strong>只收融资事件，不收已上市公司的股价异动</strong>）· C 公司异动 / 评级 / 并购 / 监管（模板③）· D 中国话题（模板⑥）· F 宏观数据 / 央行政策（模板④）。每天仍只挑 1–2 条，<strong>点「复制 Prompt」会按该条的类型自动套用对应模板</strong>（主帖 250–400 字、四段内部拆短行、开头一句钩子、结尾留能接话的反问）。<br>
 <strong>来源已分级：</strong>绿色「权威源」= 通讯社与顶级财经媒体（路透 / 彭博 / FT / WSJ / CNBC / MarketWatch 等），评分加权并优先进入 E 组；观点农场、荐股站、内容农场直接剔除，不进候选池。<strong>发 X 的四条硬要求：及时、真实、可核实、分析正确</strong>——Prompt 已强制第 1 段写清来源（哪家媒体；<b>正文不提时间</b>，不写「X 小时前」也不写日期，避免生硬）、数字只用材料里的、正文不出现英文原题 / 英文句子，第 3 段直接说看法 + 可核实理由，末尾自动提醒核对数值与口径。<br>
 <strong>纪律：</strong>AI 生成的是草稿，不是成品。第 3 段「怎么看」必须是你自己的判断——<strong>说人话、有态度、可以损可以打比方，别写成研报，也别写 AI 腔</strong>（「综上所述 / 值得关注 / 彰显 / 双刃剑」这类套话模板里已禁用）；只把新闻摘要发出去，属于汇编/转述，在 Original Content Rewards 下不计酬、也不利于原创审核。<strong>D 组可以参与政策 / 商事话题讨论（具体企业、商人、行业小人物都能聊），但不捏造事实、不评论国家重点人物、不做主权 / 制度 / 地缘政治判断</strong>——模板⑥已内置该边界。<strong>结尾留一个能接话的口子</strong>：X 原创收益看认证首页曝光与互动，评论权重高于点赞，第 4 段已改成钩子式（明确后续节点 + 反问 / 欢迎一起探讨）；<b>没有明确节点就整段不写，宁可只写三段</b>；第 3 段直接说看法、不报立场标签，也不写「存疑」和稀泥。<strong>语气按事走（应景）</strong>：被查 / 被控 / 没收 / 爆雷这类「出了事」的新闻，要带真实的意外和追问、直接从最扎眼的事实或数字切入，别写成冷静的合规报告；四段骨架和短行数都可随事调整，别每篇一个模子。<br>
 <strong>标题：</strong>英文标题已自动译成中文（卡片下方灰色小字为英文原题，方便你核对）；机器翻译仅供参考，数字、人名、机构名一律以原文为准——<b>Prompt 里不再附英文原题</b>，正文也别写英文。</div>
-<h2>E 组 · 实时热点 / 重磅（优选 {pg} 条 · 今日最值得抢发 · 按类型自动套模板）</h2>
+<h2>E 组 · 实时热点 / 重磅（优选 {pg} 条 · 先显示 5 条，另 5 条点「更多」 · 今日最值得抢发 · 按类型自动套模板）</h2>
 {rows_e or empty_e}
-<h2>A 组 · 财报 / 业绩与指引（优选 {pg} 条 · 模板①）</h2>
+<h2>A 组 · 财报 / 业绩与指引（优选 {pg} 条 · 先显示 5 条，另 5 条点「更多」 · 模板①）</h2>
 {rows_a or empty_a}
-<h2>B 组 · 融资 / IPO / 上市与资本动作（优选 {pg} 条 · 模板②）</h2>
+<h2>B 组 · 融资 / IPO / 上市与资本动作（优选 {pg} 条 · 先显示 5 条，另 5 条点「更多」 · 模板②）</h2>
 {rows_b or empty_b}
-<h2>C 组 · 公司异动 / 评级 / 并购 / 监管（优选 {pg} 条 · 模板③）</h2>
+<h2>C 组 · 公司异动 / 评级 / 并购 / 监管（优选 {pg} 条 · 先显示 5 条，另 5 条点「更多」 · 模板③）</h2>
 {rows_c or empty_c}
-<h2>D 组 · 中国话题（优选 {pg} 条 · 模板⑥）</h2>
+<h2>D 组 · 中国话题（优选 {pg} 条 · 先显示 5 条，另 5 条点「更多」 · 模板⑥）</h2>
 {rows_d or empty_d}
-<h2>F 组 · 宏观数据 / 央行政策（优选 {pg} 条 · 模板④）</h2>
+<h2>F 组 · 宏观数据 / 央行政策（优选 {pg} 条 · 先显示 5 条，另 5 条点「更多」 · 模板④）</h2>
 {rows_f or empty_f}
 <h2>备选（可跳过）</h2>
 {rows_r or '<p class="empty">无备选。</p>'}
@@ -1258,8 +1274,8 @@ def notify_all(text):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--hours", type=float, default=36)
-    ap.add_argument("--top", type=int, default=40)
-    ap.add_argument("--per-group", type=int, default=5, help="每组各取几条优选（默认 5，共 E/A/B/C/D/F 六组）")
+    ap.add_argument("--top", type=int, default=70, help="总候选条数（默认 70 = 六组各 10 条 + 备选 10 条）")
+    ap.add_argument("--per-group", type=int, default=10, help="每组各取几条优选（默认 10，共 E/A/B/C/D/F 六组；页面先显示 5 条，另 5 条放「更多」）")
     ap.add_argument("--out", default="")
     ap.add_argument("--no-raw", action="store_true")
     ap.add_argument("--no-fast", action="store_true", help="跳过实时快讯层（只跑译题雷达 + 原始源）")
@@ -1394,7 +1410,7 @@ def main():
             continue
         seen_r.append(nt)
         dedup_rest.append(it)
-    rest = dedup_rest[:max(0, args.top - len(groups))]
+    rest = dedup_rest[:max(0, min(10, args.top - len(groups)))]
 
     # 自动抓原文正文里的数字句，写进每条 Prompt —— 用户不必手工抄数字
     body_ok = 0
